@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错题怪物 · 教师端</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>
+:root{--bg:#f4f2fb;--panel:#fff;--ink:#1d1a33;--mute:#6b6788;--line:#dcd7f0;--pri:#6d28d9;--ok:#0f9d73;--bad:#d6336c;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0 8px 0 0}
+main{max-width:1000px;margin:0 auto;padding:16px 20px 60px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:#efeafd;border-radius:8px;padding:6px 14px;cursor:pointer}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+button.bad{background:#fff;border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;width:100%}
+textarea{min-height:64px;resize:vertical}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grow{flex:1}
+.mute{color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:6px;margin:6px 0 4px}
+.tabs button{background:transparent;border-color:transparent;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--pri);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:26px}
+.bar{height:10px;background:#ece8fa;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+.brow{display:grid;grid-template-columns:160px 1fr 90px;gap:10px;align-items:center;margin:8px 0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--mute);font-weight:600}
+.opt{margin:2px 0;padding:3px 8px;border-radius:6px}
+.opt.right{background:#e3f8f0;color:#0a6e51;font-weight:600}
+.tag{display:inline-block;background:#efeafd;border-radius:999px;padding:1px 10px;font-size:12px;margin-right:6px}
+.err{color:var(--bad)}
+.hide{display:none!important}
+.login{max-width:420px;margin:60px auto}
+.login label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1d1a33;color:#fff;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:20}
+#toast.on{opacity:1}
+@media(max-width:640px){.brow{grid-template-columns:1fr 70px}.brow .bar{grid-column:1/3}}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login card">
+  <h2 style="margin:0 0 4px">教师端登录</h2>
+  <div class="mute">用你在 Supabase 里建的教师账号登录。第一次需要填项目地址和 anon key（学生端同一份）。</div>
+  <label>项目地址</label><input id="lUrl" placeholder="https://xxxx.supabase.co">
+  <label>anon public key</label><input id="lKey" type="password" placeholder="eyJ…">
+  <label>教师邮箱</label><input id="lMail" type="email" autocomplete="username">
+  <label>密码</label><input id="lPwd" type="password" autocomplete="current-password">
+  <div style="margin-top:14px"><button class="pri" id="lBtn">登录</button> <span id="lErr" class="err"></span></div>
+</section>
+
+<div id="appView" class="hide">
+<header>
+  <h1>👾 错题怪物 · 教师端</h1>
+  <select id="clsSel" style="width:auto;min-width:180px"></select>
+  <button id="refBtn">刷新</button>
+  <span class="grow"></span>
+  <span class="mute" id="who"></span>
+  <button id="outBtn">退出</button>
+</header>
+<main>
+  <div class="tabs">
+    <button data-tab="review" class="on">题目审核</button>
+    <button data-tab="data">班级数据</button>
+    <button data-tab="cls">班级管理</button>
+  </div>
+
+  <section id="tab-review">
+    <div class="row">
+      <select id="stSel" style="width:auto">
+        <option value="pending">待审核</option>
+        <option value="approved">已通过（学生可刷）</option>
+        <option value="rejected">已驳回</option>
+      </select>
+      <span class="mute" id="revCount"></span>
+    </div>
+    <div id="revList"></div>
+  </section>
+
+  <section id="tab-data" class="hide">
+    <div class="row" style="margin-top:8px"><button id="csvBtn">导出做题记录 CSV</button><span class="mute" id="dataNote"></span></div>
+    <div id="dataBox"></div>
+  </section>
+
+  <section id="tab-cls" class="hide">
+    <div class="card">
+      <b>新建班级</b>
+      <div class="row" style="margin-top:8px">
+        <input id="cName" placeholder="班级名称，如：高数A1 2班" style="flex:2;min-width:200px">
+        <input id="cCode" placeholder="班级码（可自动生成）" style="flex:1;min-width:140px;text-transform:uppercase">
+        <button id="cGen">随机生成</button>
+        <button class="pri" id="cAdd">创建</button>
+      </div>
+      <div class="mute" style="margin-top:6px">把班级码发给学生，学生在页面「接口设置 → 云端同步」里填。昵称请学生不要用真实姓名。</div>
+    </div>
+    <div id="clsList"></div>
+  </section>
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let CFG=LSget("tc_cfg",{url:"",key:""}),SES=LSget("tc_ses",null),CLASSES=[],CUR="",tab="review",DATA=null;
+
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2600)}
+function math(el){if(window.renderMathInElement)try{renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false}],throwOnError:false})}catch(e){}}
+const base=()=>CFG.url.replace(/\/$/,"");
+
+/* ---------- 网络 ---------- */
+async function refreshToken(){
+  if(!SES||!SES.refresh_token)return false;
+  const r=await fetch(base()+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:CFG.key,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:SES.refresh_token})});
+  if(!r.ok)return false;
+  const d=await r.json();SES={access_token:d.access_token,refresh_token:d.refresh_token,email:SES.email};LSset("tc_ses",SES);return true;
+}
+async function api(path,opt={},retry=true){
+  const h=Object.assign({apikey:CFG.key,Authorization:"Bearer "+(SES?SES.access_token:CFG.key),"Content-Type":"application/json"},opt.headers||{});
+  const r=await fetch(base()+path,Object.assign({},opt,{headers:h}));
+  if(r.status===401&&retry&&await refreshToken())return api(path,opt,false);
+  if(r.status===401){showLogin("登录已过期，请重新登录");throw new Error("401")}
+  if(!r.ok){let t="";try{t=(await r.text()).slice(0,200)}catch(e){}throw new Error("HTTP "+r.status+" "+t)}
+  const ct=r.headers.get("content-type")||"";
+  return ct.includes("json")?r.json():null;
+}
+async function fetchAll(path){
+  const out=[];
+  for(let from=0;from<20000;from+=1000){
+    const rows=await api(path,{headers:{"Range-Unit":"items",Range:from+"-"+(from+999)}});
+    out.push(...rows);if(rows.length<1000)break;
+  }
+  return out;
+}
+
+/* ---------- 登录 ---------- */
+function showLogin(msg){$("loginView").classList.remove("hide");$("appView").classList.add("hide");$("lErr").textContent=msg||"";SES=null;LSset("tc_ses",null);
+  $("lUrl").value=CFG.url||"";$("lKey").value=CFG.key||""}
+$("lBtn").onclick=async()=>{
+  CFG={url:$("lUrl").value.trim(),key:$("lKey").value.trim()};
+  if(!CFG.url||!CFG.key||!$("lMail").value||!$("lPwd").value){$("lErr").textContent="四项都要填";return}
+  LSset("tc_cfg",CFG);$("lErr").textContent="登录中…";
+  try{
+    const r=await fetch(base()+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:CFG.key,"Content-Type":"application/json"},body:JSON.stringify({email:$("lMail").value.trim(),password:$("lPwd").value})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error_description||d.msg||("HTTP "+r.status));
+    SES={access_token:d.access_token,refresh_token:d.refresh_token,email:$("lMail").value.trim()};LSset("tc_ses",SES);
+    $("lPwd").value="";enter();
+  }catch(e){$("lErr").textContent="登录失败："+(e.message==="Failed to fetch"?"网络不通或项目地址不对":e.message)}
+};
+$("outBtn").onclick=()=>showLogin("");
+
+async function enter(){
+  $("loginView").classList.add("hide");$("appView").classList.remove("hide");
+  $("who").textContent=SES.email||"";
+  await loadClasses();
+}
+
+/* ---------- 班级 ---------- */
+async function loadClasses(){
+  try{CLASSES=await api("/rest/v1/classes?select=*&order=created_at.desc")}catch(e){toast("读取班级失败："+e.message);CLASSES=[]}
+  const sel=$("clsSel");sel.innerHTML="";
+  CLASSES.forEach(c=>{const o=document.createElement("option");o.value=c.code;o.textContent=c.name+"（"+c.code+"）";sel.appendChild(o)});
+  if(!CLASSES.some(c=>c.code===CUR))CUR=CLASSES[0]?CLASSES[0].code:"";
+  sel.value=CUR;paintClasses();
+  if(!CLASSES.length){setTab("cls");toast("先新建一个班级");return}
+  loadTab();
+}
+function paintClasses(){
+  const b=$("clsList");b.innerHTML="";
+  if(!CLASSES.length){b.innerHTML='<div class="card mute">还没有班级。</div>';return}
+  const t=document.createElement("div");t.className="card";
+  t.innerHTML="<table><tr><th>班级</th><th>班级码</th><th>创建时间</th></tr>"+CLASSES.map(c=>"<tr><td>"+esc(c.name)+"</td><td><b>"+esc(c.code)+"</b></td><td>"+esc(new Date(c.created_at).toLocaleDateString("zh-CN"))+"</td></tr>").join("")+"</table>";
+  b.appendChild(t);
+}
+$("clsSel").onchange=e=>{CUR=e.target.value;DATA=null;loadTab()};
+$("cGen").onclick=()=>{const cs="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=cs[Math.floor(Math.random()*cs.length)];$("cCode").value=s};
+$("cAdd").onclick=async()=>{
+  const name=$("cName").value.trim(),code=$("cCode").value.trim().toUpperCase();
+  if(!name||!/^[A-Z0-9]{4,10}$/.test(code)){toast("名称不能空；班级码用 4-10 位字母数字");return}
+  try{await api("/rest/v1/classes",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({code,name})});
+    CUR=code;$("cName").value="";$("cCode").value="";toast("已创建，班级码 "+code);await loadClasses()}
+  catch(e){toast("创建失败："+(/duplicate|23505|409/.test(e.message)?"这个班级码已存在":e.message))}
+};
+
+/* ---------- 标签页 ---------- */
+function setTab(t){tab=t;document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  ["review","data","cls"].forEach(k=>$("tab-"+k).classList.toggle("hide",k!==t))}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{setTab(b.dataset.tab);loadTab()});
+$("refBtn").onclick=()=>{DATA=null;loadTab()};
+$("stSel").onchange=()=>loadReview();
+function loadTab(){if(!CUR)return;if(tab==="review")loadReview();else if(tab==="data")loadData()}
+
+/* ---------- 题目审核 ---------- */
+let QS=[];
+async function loadReview(){
+  const st=$("stSel").value,box=$("revList");box.innerHTML='<div class="card mute">读取中…</div>';
+  try{QS=await fetchAll("/rest/v1/ai_questions?class_code=eq."+encodeURIComponent(CUR)+"&status=eq."+st+"&order=created_at.desc&select=id,nickname,ch,tag,d,q,o,a,e,created_at")}
+  catch(e){box.innerHTML='<div class="card err">读取失败：'+esc(e.message)+"</div>";return}
+  $("revCount").textContent="共 "+QS.length+" 题";
+  box.innerHTML="";
+  if(!QS.length){box.innerHTML='<div class="card mute">'+(st==="pending"?"没有待审核的题。学生用「✨ AI 出题」后会出现在这里。":"这里还没有题。")+"</div>";return}
+  QS.forEach(q=>box.appendChild(qCard(q,st)));
+  math(box);
+}
+function qCard(q,st){
+  const L="ABCD",c=document.createElement("div");c.className="card";c.id="q-"+q.id;
+  c.innerHTML='<div class="mute"><span class="tag">'+esc(q.ch||"")+" · "+esc(q.tag||"")+'</span>'+"★".repeat(q.d||1)+" · 提交者 "+esc(q.nickname||"?")+" · "+esc(new Date(q.created_at).toLocaleString("zh-CN"))+"</div>"
+   +'<div style="margin:8px 0">'+esc(q.q)+"</div>"
+   +q.o.map((t,i)=>'<div class="opt'+(i===q.a?" right":"")+'">'+L[i]+". "+esc(t)+(i===q.a?"　✓":"")+"</div>").join("")
+   +'<div class="mute" style="margin-top:8px"><b>解析：</b>'+esc(q.e||"（无）")+"</div>"
+   +'<div class="row" style="margin-top:10px" id="act-'+esc(q.id)+'"></div>';
+  const act=c.querySelector(".row:last-child");
+  const mk=(txt,cls,fn)=>{const b=document.createElement("button");b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;act.appendChild(b)};
+  if(st==="pending"){mk("通过","ok",()=>setStatus(q.id,"approved"));mk("驳回","bad",()=>setStatus(q.id,"rejected"));}
+  else if(st==="approved")mk("撤回到待审核","bad",()=>setStatus(q.id,"pending"));
+  else mk("恢复到待审核","",()=>setStatus(q.id,"pending"));
+  mk("编辑","",()=>editForm(c,q,st));
+  return c;
+}
+async function setStatus(id,status){
+  try{await api("/rest/v1/ai_questions?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status})});
+    toast(status==="approved"?"已通过，学生下次同步就能刷到":status==="rejected"?"已驳回":"已撤回到待审核");loadReview()}
+  catch(e){toast("操作失败："+e.message)}
+}
+function editForm(card,q,st){
+  const old=card.querySelector(".edit");if(old){old.remove();return}
+  const f=document.createElement("div");f.className="edit";f.style.marginTop="10px";
+  f.innerHTML='<label class="mute">题干（公式用 $...$）</label><textarea class="eq">'+esc(q.q)+"</textarea>"
+   +'<label class="mute">选项（每行一个，不用写 A. B.）</label><textarea class="eo">'+esc(q.o.join("\n"))+"</textarea>"
+   +'<div class="row" style="margin:6px 0"><label class="mute">正确答案</label><select class="ea" style="width:auto">'+q.o.map((_,i)=>'<option value="'+i+'"'+(i===q.a?" selected":"")+">"+"ABCD"[i]+"</option>").join("")+"</select></div>"
+   +'<label class="mute">解析</label><textarea class="ee">'+esc(q.e||"")+"</textarea>"
+   +'<div style="margin-top:8px"><button class="pri">保存修改</button></div>';
+  f.querySelector("button").onclick=async()=>{
+    const o=f.querySelector(".eo").value.split("\n").map(x=>x.trim()).filter(Boolean),a=+f.querySelector(".ea").value,qq=f.querySelector(".eq").value.trim();
+    if(!qq||o.length<3||o.length>4||a>=o.length){toast("题干不能空，选项 3-4 个，答案要在选项范围内");return}
+    try{await api("/rest/v1/ai_questions?id=eq."+encodeURIComponent(q.id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({q:qq,o,a,e:f.querySelector(".ee").value.trim()})});toast("已保存");loadReview()}
+    catch(e){toast("保存失败："+e.message)}
+  };
+  card.appendChild(f);
+}
+
+/* ---------- 班级数据 ---------- */
+const pct=(a,b)=>b?Math.round(a*100/b):0;
+const colorOf=p=>p>=80?"var(--ok)":p>=60?"#d9a400":"var(--bad)";
+async function loadData(){
+  const box=$("dataBox");box.innerHTML='<div class="card mute">读取中…</div>';
+  try{
+    const c=encodeURIComponent(CUR);
+    const [att,flg,qs]=await Promise.all([
+      fetchAll("/rest/v1/attempts?class_code=eq."+c+"&select=nickname,qid,ch,ok,cause,created_at&order=created_at.desc"),
+      fetchAll("/rest/v1/flags?class_code=eq."+c+"&select=qid,nickname"),
+      fetchAll("/rest/v1/ai_questions?class_code=eq."+c+"&select=id,q,status")
+    ]);
+    DATA={att,flg,qs};
+  }catch(e){box.innerHTML='<div class="card err">读取失败：'+esc(e.message)+"</div>";return}
+  renderData();
+}
+function qLabel(id,qmap){const q=qmap[id];return q?esc(q.q.length>60?q.q.slice(0,60)+"…":q.q):'<span class="mute">题库 '+esc(id)+"</span>"}
+function renderData(){
+  const {att,flg,qs}=DATA,box=$("dataBox"),qmap={};qs.forEach(q=>qmap[q.id]=q);
+  $("dataNote").textContent="只统计学生每道题的第一次作答";
+  if(!att.length){box.innerHTML='<div class="card mute">还没有学生数据。让学生在「云端同步」里填好班级码，做题后会自动出现。</div>';return}
+  const ok=att.filter(a=>a.ok).length,people=new Set(att.map(a=>a.nickname)).size;
+  const byCh={},byStu={},byQ={},cause={};
+  att.forEach(a=>{
+    const c=byCh[a.ch||"其他"]=byCh[a.ch||"其他"]||{n:0,r:0};c.n++;if(a.ok)c.r++;
+    const s=byStu[a.nickname]=byStu[a.nickname]||{n:0,r:0,t:a.created_at};s.n++;if(a.ok)s.r++;if(a.created_at>s.t)s.t=a.created_at;
+    const q=byQ[a.qid]=byQ[a.qid]||{n:0,w:0};q.n++;if(!a.ok){q.w++;cause[a.cause||"未分类"]=(cause[a.cause||"未分类"]||0)+1}
+  });
+  let h='<div class="stats" style="margin-top:12px">'
+   +'<div class="stat"><span class="mute">参与学生</span><b>'+people+'</b></div>'
+   +'<div class="stat"><span class="mute">作答次数</span><b>'+att.length+'</b></div>'
+   +'<div class="stat"><span class="mute">首次正确率</span><b>'+pct(ok,att.length)+'%</b></div>'
+   +'<div class="stat"><span class="mute">被标「？」</span><b>'+flg.length+'</b></div></div>';
+  h+='<div class="card"><b>各章首次正确率</b>（越低越需要讲）'
+   +Object.entries(byCh).sort((a,b)=>pct(a[1].r,a[1].n)-pct(b[1].r,b[1].n)).map(([k,v])=>{const p=pct(v.r,v.n);
+     return '<div class="brow"><span>'+esc(k)+'</span><div class="bar"><i style="width:'+p+'%;background:'+colorOf(p)+'"></i></div><span>'+p+"%（"+v.n+"）</span></div>"}).join("")+"</div>";
+  const cs=Object.entries(cause).sort((a,b)=>b[1]-a[1]),cn=cs.reduce((s,x)=>s+x[1],0);
+  h+='<div class="card"><b>错因分布</b>（系统根据题目推测，仅供参考）'+(cs.length?cs.map(([k,v])=>'<div class="brow"><span>'+esc(k)+'</span><div class="bar"><i style="width:'+pct(v,cn)+'%;background:var(--pri)"></i></div><span>'+v+" 次</span></div>").join(""):'<div class="mute">暂无错题</div>')+"</div>";
+  const top=Object.entries(byQ).filter(([k,v])=>v.w>0).sort((a,b)=>b[1].w-a[1].w||b[1].n-a[1].n).slice(0,10);
+  h+='<div class="card"><b>错得最多的题 Top10</b><table><tr><th>题目</th><th>答错 / 作答</th><th>错误率</th></tr>'
+   +top.map(([k,v])=>"<tr><td>"+qLabel(k,qmap)+"</td><td>"+v.w+" / "+v.n+"</td><td>"+pct(v.w,v.n)+"%</td></tr>").join("")+"</table></div>";
+  const fc={};flg.forEach(f=>fc[f.qid]=(fc[f.qid]||0)+1);
+  const ft=Object.entries(fc).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  h+='<div class="card"><b>学生标「？」的题</b>（可能有错，建议核对）'+(ft.length?"<table><tr><th>题目</th><th>标记人数</th><th></th></tr>"+ft.map(([k,v])=>"<tr><td>"+qLabel(k,qmap)+"</td><td>"+v+"</td><td>"+(qmap[k]&&qmap[k].status==="approved"?'<button class="bad" data-rev="'+esc(k)+'">撤回</button>':(qmap[k]?'<span class="mute">'+esc(qmap[k].status==="pending"?"待审核":"已驳回")+"</span>":""))+"</td></tr>").join("")+"</table>":'<div class="mute">暂无</div>')+"</div>";
+  h+='<div class="card"><b>学生情况</b><table><tr><th>昵称</th><th>作答</th><th>首次正确率</th><th>最近活跃</th></tr>'
+   +Object.entries(byStu).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>"<tr><td>"+esc(k)+"</td><td>"+v.n+"</td><td>"+pct(v.r,v.n)+"%</td><td>"+esc(new Date(v.t).toLocaleDateString("zh-CN"))+"</td></tr>").join("")+"</table></div>";
+  box.innerHTML=h;math(box);
+  box.querySelectorAll("[data-rev]").forEach(b=>b.onclick=async()=>{await setStatus(b.dataset.rev,"pending");DATA=null;loadData()});
+}
+$("csvBtn").onclick=()=>{
+  if(!DATA||!DATA.att.length){toast("还没有数据可导出");return}
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const csv="\ufeff时间,昵称,题号,章节,首次是否答对,错因\n"+DATA.att.map(a=>[a.created_at,a.nickname,a.qid,a.ch,a.ok?"是":"否",a.cause||""].map(q).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="做题记录_"+CUR+".csv";document.body.appendChild(a);a.click();a.remove();
+};
+
+/* ---------- 启动 ---------- */
+if(SES&&CFG.url&&CFG.key)enter();else showLogin("");
+</script>
+</body>
+</html>
